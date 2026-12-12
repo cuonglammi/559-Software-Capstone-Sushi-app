@@ -64,6 +64,15 @@ describe('logged-out visitors', () => {
     }
   );
 
+  it.each(['/%6bitchen.html', '/%64ashboard.html', '/%70rofile.html'])(
+    'cannot get a staff page through the encoded path %s',
+    async (page) => {
+      const res = await req(page);
+      expect(res.status).not.toBe(200);
+      expect(await res.text()).not.toMatch(/Kitchen Queue|Server Dashboard|My Profile/);
+    }
+  );
+
   it('cannot read the kitchen queue or change an order', async () => {
     expect((await req('/api/kitchen/queue')).status).toBe(401);
     const res = await req('/api/orders/1/status', { method: 'PATCH', body: { status: 'Completed' } });

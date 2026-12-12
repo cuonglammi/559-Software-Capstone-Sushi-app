@@ -66,11 +66,16 @@ app.use('/api', require('./src/routes/sessions'));
 app.use('/api', require('./src/routes/menu'));
 app.use('/api', require('./src/routes/kitchen'));
 
-// FR-A1: staff pages are only sent to logged-in staff with the right role.
-// These run before the static handler so the HTML is never served otherwise.
-app.get('/dashboard.html', requirePage('server'));
-app.get('/kitchen.html', requirePage('kitchen'));
-app.get('/profile.html', requirePage());
+// FR-A1: staff pages live in views/, outside the public static folder, so the
+// only way to get them is through these guarded routes. (Keeping them in
+// public/ let encoded paths such as /%6bitchen.html skip the check.)
+const staffPage = (file, ...roles) => [
+  requirePage(...roles),
+  (req, res) => res.sendFile(path.join(__dirname, 'views', file)),
+];
+app.get('/dashboard.html', staffPage('dashboard.html', 'server'));
+app.get('/kitchen.html', staffPage('kitchen.html', 'kitchen'));
+app.get('/profile.html', staffPage('profile.html'));
 
 // Static frontend
 app.use(express.static(path.join(__dirname, 'public')));
