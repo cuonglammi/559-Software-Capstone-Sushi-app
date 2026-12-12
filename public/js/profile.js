@@ -8,6 +8,10 @@ async function load() {
     document.getElementById('p-username').textContent = profile.username;
     document.getElementById('p-role').textContent = profile.role === 'kitchen' ? 'Kitchen Staff' : 'Server';
     document.getElementById('full-name').value = profile.fullName;
+    const links = profile.role === 'kitchen'
+      ? [['/kitchen.html', 'Kitchen queue']]
+      : [['/dashboard.html', 'Server dashboard'], ['/menu-admin.html', 'Menu management']];
+    document.getElementById('main-nav').prepend(...links.map(([href, text]) => el('a', { href, text })));
   } catch (err) {
     if (!requireLoginRedirect(err)) show(msg, err.message, 'error');
   }

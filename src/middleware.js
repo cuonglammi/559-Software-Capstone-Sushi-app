@@ -25,10 +25,30 @@ function requireRole(role) {
   };
 }
 
+const HOME_PAGE = { server: '/dashboard.html', kitchen: '/kitchen.html' };
+
+// Guards a staff HTML page on the server, so the page itself is never sent to
+// someone who is logged out or has the wrong role. roles = null allows any staff.
+function requirePage(roles) {
+  return (req, res, next) => {
+    const s = req.session;
+    if (!s || !s.userId) return res.redirect('/login.html');
+    if (s.lastActivity && isSessionExpired(s.lastActivity, Date.now())) {
+      return s.destroy(() => res.redirect('/login.html?expired=1'));
+    }
+    if (roles && !roles.includes(s.role)) return res.redirect(HOME_PAGE[s.role] || '/login.html');
+    s.lastActivity = Date.now();
+    next();
+  };
+}
+
 // NFR-1: friendly message to the client, detailed log server-side only.
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
+  if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') {
+    return res.status(400).json({ error: 'Invalid request - please try again.' });
+  }
   console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, err);
   res.status(500).json({ error: 'Something went wrong - please try again.' });
 }
 
-module.exports = { requireAuth, requireRole, errorHandler };
+module.exports = { requireAuth, requireRole, requirePage, HOME_PAGE, errorHandler };

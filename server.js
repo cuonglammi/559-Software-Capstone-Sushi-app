@@ -8,7 +8,7 @@ const helmet = require('helmet');
 require('./src/db');
 require('./src/seed'); // idempotent seed of test data
 
-const { errorHandler } = require('./src/middleware');
+const { errorHandler, requirePage } = require('./src/middleware');
 const { IDLE_TIMEOUT_MS } = require('./src/validation');
 
 const app = express();
@@ -23,7 +23,7 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'https:'], // menu item photos may be hosted elsewhere
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
       },
@@ -65,6 +65,12 @@ app.use('/api', require('./src/routes/auth'));
 app.use('/api', require('./src/routes/sessions'));
 app.use('/api', require('./src/routes/menu'));
 app.use('/api', require('./src/routes/kitchen'));
+app.use('/api', require('./src/routes/menuAdmin'));
+
+// FR-A1: staff pages are only sent to logged-in staff with the right role.
+app.get(['/dashboard.html', '/menu-admin.html'], requirePage(['server']));
+app.get('/kitchen.html', requirePage(['kitchen']));
+app.get('/profile.html', requirePage(null));
 
 // Static frontend
 app.use(express.static(path.join(__dirname, 'public')));

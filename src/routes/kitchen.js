@@ -1,13 +1,13 @@
 // Kitchen queue and order status routes (FR-U12 to FR-U14).
 const express = require('express');
 const db = require('../db');
-const { requireAuth } = require('../middleware');
+const { requireAuth, requireRole } = require('../middleware');
 const { canTransition, ORDER_STATUSES } = require('../validation');
 
 const router = express.Router();
 
 // FR-U12: real-time queue of open orders across all tables (polled by the UI).
-router.get('/kitchen/queue', requireAuth, (req, res) => {
+router.get('/kitchen/queue', requireAuth, requireRole('kitchen'), (req, res) => {
   const orders = db
     .prepare(
       `SELECT o.orderId, o.status, o.submittedAt, t.tableNumber, s.isAyce
@@ -28,7 +28,7 @@ router.get('/kitchen/queue', requireAuth, (req, res) => {
 });
 
 // FR-U13 / FR-U14: move an order through its lifecycle with validated transitions.
-router.patch('/orders/:id/status', requireAuth, (req, res) => {
+router.patch('/orders/:id/status', requireAuth, requireRole('kitchen'), (req, res) => {
   const { status } = req.body || {};
   if (!ORDER_STATUSES.includes(status)) {
     return res.status(400).json({ error: 'Unknown order status.' });

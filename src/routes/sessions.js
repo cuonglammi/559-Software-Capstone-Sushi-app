@@ -6,7 +6,7 @@ const { requireAuth, requireRole } = require('../middleware');
 const router = express.Router();
 
 // FR-D1: list restaurant tables, with whether each has an active session.
-router.get('/tables', requireAuth, (req, res) => {
+router.get('/tables', requireAuth, requireRole('server'), (req, res) => {
   const tables = db
     .prepare(
       `SELECT t.tableId, t.tableNumber, t.capacity,
@@ -54,7 +54,7 @@ router.post('/sessions', requireAuth, requireRole('server'), (req, res) => {
 });
 
 // FR-U10: list active sessions with their orders.
-router.get('/sessions', requireAuth, (req, res) => {
+router.get('/sessions', requireAuth, requireRole('server'), (req, res) => {
   const activeOnly = req.query.active !== 'false';
   const sessions = db
     .prepare(

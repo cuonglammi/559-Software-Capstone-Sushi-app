@@ -67,7 +67,47 @@ function filterSortMenu(items, { search, category, sort } = {}) {
   return result;
 }
 
+// Menu management: validates and normalizes a menu item from a staff form.
+// Returns { valid, errors, value } where value is ready to store.
+function validateMenuItem(input = {}) {
+  const errors = [];
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  const description = typeof input.description === 'string' ? input.description.trim() : '';
+  const code = typeof input.code === 'string' ? input.code.trim().toUpperCase() : '';
+  const imageUrl = typeof input.imageUrl === 'string' ? input.imageUrl.trim() : '';
+  const price = Number(input.price);
+  const categoryId = Number(input.categoryId);
+
+  if (name.length < 1 || name.length > 80) errors.push('Name is required (80 characters max).');
+  if (description.length > 300) errors.push('Description must be 300 characters or fewer.');
+  if (code.length > 10) errors.push('Code must be 10 characters or fewer.');
+  if (input.price === '' || input.price == null || !Number.isFinite(price) || price < 0 || price > 999.99) {
+    errors.push('Price must be a number from 0 to 999.99 (use 0 for AYCE-only items).');
+  } else if (Math.abs(price * 100 - Math.round(price * 100)) > 1e-6) {
+    errors.push('Price can have at most two decimal places.');
+  }
+  if (!Number.isInteger(categoryId) || categoryId < 1) errors.push('Please choose a category.');
+  if (imageUrl && !/^https:\/\/[^\s<>"']+$/i.test(imageUrl)) {
+    errors.push('Image URL must start with https:// (or leave it blank).');
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    value: {
+      name,
+      description,
+      code: code || null,
+      price: Math.round(price * 100) / 100,
+      categoryId,
+      imageUrl: imageUrl || null,
+      isAvailable: input.isAvailable === false || input.isAvailable === 0 ? 0 : 1,
+    },
+  };
+}
+
 module.exports = {
+  validateMenuItem,
   validatePassword,
   isSessionExpired,
   IDLE_TIMEOUT_MS,
