@@ -64,6 +64,7 @@ app.use(
 app.use('/api', require('./src/routes/auth'));
 app.use('/api', require('./src/routes/sessions'));
 app.use('/api', require('./src/routes/menu'));
+app.use(require('./src/routes/menuAdmin')); // staff menu editor: /menu-admin page + /api/staff/menu
 app.use('/api', require('./src/routes/kitchen'));
 
 // Static frontend

@@ -75,4 +75,22 @@ CREATE TABLE IF NOT EXISTS OrderItem (
 );
 `);
 
+// Menu items are soft-deleted (deletedAt set) so past orders that reference
+// them keep their name and price. Add the column to databases created before
+// staff menu management existed.
+const menuItemColumns = db.prepare('PRAGMA table_info(MenuItem)').all().map((c) => c.name);
+if (!menuItemColumns.includes('deletedAt')) {
+  db.exec('ALTER TABLE MenuItem ADD COLUMN deletedAt TEXT');
+}
+
+// Order items keep the price charged when the order was placed, so later
+// menu price edits do not change past order totals. Older rows are
+// backfilled with the item's price at upgrade time.
+const orderItemColumns = db.prepare('PRAGMA table_info(OrderItem)').all().map((c) => c.name);
+if (!orderItemColumns.includes('unitPrice')) {
+  db.exec('ALTER TABLE OrderItem ADD COLUMN unitPrice REAL');
+  db.exec(`UPDATE OrderItem SET unitPrice =
+             (SELECT price FROM MenuItem WHERE MenuItem.menuItemId = OrderItem.menuItemId)`);
+}
+
 module.exports = db;

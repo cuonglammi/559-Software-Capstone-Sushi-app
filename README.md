@@ -17,6 +17,7 @@ Then open http://localhost:3000.
 - **Server dashboard:** open a table session (guest count + AYCE), see active sessions and their orders, close sessions.
 - **Customer menu:** table-specific URL `/t/<tableNumber>` (e.g. `/t/12`) — works only while that table has an active session. Search, filter by category, sort, cart with quantities (1-10) and notes, submit to kitchen.
 - **Kitchen queue:** `/kitchen.html` — live queue (auto-refresh), Pending → In Progress → Completed, with validated transitions.
+- **Menu editor:** `/menu-admin` (staff login required) — create, read, update and delete menu items (name, category, price, description, code, image URL, availability). Changes show on the guest menu immediately. Deleting is a soft delete, so past orders keep the item's details.
 - **Profile:** `/profile.html` — view role, update full name, change password (policy enforced).
 
 ## Tests
@@ -27,7 +28,8 @@ npm test
 
 Vitest unit tests cover UT-01 to UT-05 from the Milestone 4 testing plan
 (password policy, idle timeout, cart totals/quantities, menu search/filter/sort,
-order status transitions).
+order status transitions), plus menu item validation. `tests/menuAdmin.api.test.js`
+runs the staff menu CRUD API end to end against a throwaway database.
 
 ## Stack and design
 

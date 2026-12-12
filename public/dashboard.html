@@ -11,6 +11,7 @@
     <h1>🍣 Server Dashboard</h1>
     <nav aria-label="Main">
       <a href="/kitchen.html">Kitchen queue</a>
+      <a href="/menu-admin">Menu editor</a>
       <a href="/profile.html">My profile</a>
       <button id="logout-btn" type="button">Log out</button>
     </nav>
@@ -41,6 +42,12 @@
         </div>
       </form>
       <p class="hint">Customers can then order at <strong>/t/&lt;table number&gt;</strong> on the table device.</p>
+    </section>
+
+    <section class="card" aria-labelledby="menu-heading">
+      <h2 id="menu-heading">Manage the menu</h2>
+      <p class="hint">Add new dishes, change prices or descriptions, mark items unavailable, or remove them from the guest menu.</p>
+      <p><a href="/menu-admin">Open the menu editor</a></p>
     </section>
 
     <section aria-labelledby="active-heading">
