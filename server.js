@@ -8,7 +8,7 @@ const helmet = require('helmet');
 require('./src/db');
 require('./src/seed'); // idempotent seed of test data
 
-const { errorHandler } = require('./src/middleware');
+const { errorHandler, requirePage } = require('./src/middleware');
 const { IDLE_TIMEOUT_MS } = require('./src/validation');
 
 const app = express();
@@ -65,6 +65,12 @@ app.use('/api', require('./src/routes/auth'));
 app.use('/api', require('./src/routes/sessions'));
 app.use('/api', require('./src/routes/menu'));
 app.use('/api', require('./src/routes/kitchen'));
+
+// FR-A1: staff pages are only sent to logged-in staff with the right role.
+// These run before the static handler so the HTML is never served otherwise.
+app.get('/dashboard.html', requirePage('server'));
+app.get('/kitchen.html', requirePage('kitchen'));
+app.get('/profile.html', requirePage());
 
 // Static frontend
 app.use(express.static(path.join(__dirname, 'public')));

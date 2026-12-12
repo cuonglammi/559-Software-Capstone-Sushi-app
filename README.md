@@ -19,6 +19,15 @@ Then open http://localhost:3000.
 - **Kitchen queue:** `/kitchen.html` — live queue (auto-refresh), Pending → In Progress → Completed, with validated transitions.
 - **Profile:** `/profile.html` — view role, update full name, change password (policy enforced).
 
+### Who can open what
+
+| Page / API | Logged out | Server | Kitchen Staff |
+|---|---|---|---|
+| `/dashboard.html`, `/api/tables`, `/api/sessions` | sent to login | yes | sent to kitchen page / 403 |
+| `/kitchen.html`, `/api/kitchen/queue`, `PATCH /api/orders/:id/status` | sent to login | sent to dashboard / 403 | yes |
+| `/profile.html`, `/api/profile` | sent to login | yes | yes |
+| `/t/<table>`, `/api/menu`, `POST /api/orders` | yes (customers) | yes | yes |
+
 ## Tests
 
 ```bash
@@ -27,7 +36,9 @@ npm test
 
 Vitest unit tests cover UT-01 to UT-05 from the Milestone 4 testing plan
 (password policy, idle timeout, cart totals/quantities, menu search/filter/sort,
-order status transitions).
+order status transitions). `tests/access.test.js` starts the app against a
+temporary database and checks the role rules in the table above, plus one full
+server → customer → kitchen order flow.
 
 ## Stack and design
 
