@@ -1,43 +1,63 @@
 // Auth middleware and shared helpers.
 const { isSessionExpired } = require('./validation');
 
-// FR-A1: staff routes require login. FR-A4 / NFR-6: 15-minute idle timeout
-// enforced server-side on every authenticated request.
-function requireAuth(req, res, next) {
-  if (!req.session || !req.session.userId) {
-    return res.status(401).json({ error: 'Please log in to continue.' });
-  }
+// Where each role lands after login. Used to send staff to their own
+// interface when they open a page that belongs to another role.
+const HOME_PAGE = { server: '/dashboard.html', kitchen: '/kitchen.html' };
+
+// Checks the staff session and refreshes its idle timer. Returns 'ok',
+// 'missing' (not logged in) or 'expired' (FR-A4 / NFR-6 idle timeout).
+function checkSession(req) {
+  if (!req.session || !req.session.userId) return 'missing';
   const now = Date.now();
   if (req.session.lastActivity && isSessionExpired(req.session.lastActivity, now)) {
     req.session.destroy(() => {});
-    return res.status(401).json({ error: 'Your session expired due to inactivity. Please log in again.' });
+    return 'expired';
   }
   req.session.lastActivity = now;
+  return 'ok';
+}
+
+// FR-A1: staff routes require login. FR-A4 / NFR-6: 15-minute idle timeout
+// enforced server-side on every authenticated request.
+function requireAuth(req, res, next) {
+  const state = checkSession(req);
+  if (state === 'missing') {
+    return res.status(401).json({ error: 'Please log in to continue.' });
+  }
+  if (state === 'expired') {
+    return res.status(401).json({ error: 'Your session expired due to inactivity. Please log in again.' });
+  }
   next();
 }
 
-function requireRole(role) {
+// Restricts an API route to one or more staff roles. Use after requireAuth.
+function requireRole(...roles) {
   return (req, res, next) => {
-    if (req.session.role !== role) {
+    if (!req.session || !roles.includes(req.session.role)) {
       return res.status(403).json({ error: 'You do not have permission to do that.' });
     }
     next();
   };
 }
 
-const HOME_PAGE = { server: '/dashboard.html', kitchen: '/kitchen.html' };
-
-// Guards a staff HTML page on the server, so the page itself is never sent to
-// someone who is logged out or has the wrong role. roles = null allows any staff.
-function requirePage(roles) {
+// FR-A1: guards a staff HTML page. Logged-out visitors go to the login page,
+// and staff opening another role's page go to their own home page, so the
+// page itself is never sent to someone who may not use it. With no roles
+// given, any logged-in staff member may open the page.
+function requirePage(...args) {
+  // Accepts requirePage('server'), requirePage(['server']) or requirePage(null).
+  const roles = args.flat().filter(Boolean);
   return (req, res, next) => {
-    const s = req.session;
-    if (!s || !s.userId) return res.redirect('/login.html');
-    if (s.lastActivity && isSessionExpired(s.lastActivity, Date.now())) {
-      return s.destroy(() => res.redirect('/login.html?expired=1'));
+    // Staff pages must not be cached, so Back after logout cannot show them.
+    res.set('Cache-Control', 'no-store');
+    const state = checkSession(req);
+    if (state !== 'ok') {
+      return res.redirect(state === 'expired' ? '/login.html?expired=1' : '/login.html');
     }
-    if (roles && !roles.includes(s.role)) return res.redirect(HOME_PAGE[s.role] || '/login.html');
-    s.lastActivity = Date.now();
+    if (roles.length && !roles.includes(req.session.role)) {
+      return res.redirect(HOME_PAGE[req.session.role] || '/login.html');
+    }
     next();
   };
 }
@@ -51,4 +71,4 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
   res.status(500).json({ error: 'Something went wrong - please try again.' });
 }
 
-module.exports = { requireAuth, requireRole, requirePage, HOME_PAGE, errorHandler };
+module.exports = { requireAuth, requireRole, requirePage, errorHandler, HOME_PAGE };

@@ -23,7 +23,9 @@ Then open http://localhost:3000.
 ### Roles
 
 Each staff page and API checks the role on the server. Logged-out visitors
-are redirected to login before any staff page is sent.
+are redirected to login before any staff page is sent. Staff pages live in
+`views/`, outside the public static folder, so the guarded routes are the only
+way to load them, and they are sent with `Cache-Control: no-store`.
 
 | | Server | Kitchen Staff |
 |---|---|---|
@@ -55,6 +57,7 @@ Where each planned test case from the Milestone 4 testing plan lives:
 | Test cases | File |
 |---|---|
 | UT-01 to UT-05, menu item validation | `tests/unit/validation.test.js` |
+| Role access for every staff page and API (incl. encoded-path bypass), full order flow | `tests/integration/access.test.js` (run by `npm test`) |
 | API-01 to API-08, SEC-01 (API), NFR-1/NFR-4/NFR-6 header and error checks, role enforcement (ROLE), menu item CRUD | `tests/api/sushi-api.postman_collection.json` |
 | FE-01 to FE-05, role enforcement, FE-06 menu management CRUD | `tests/e2e/functional.spec.js` |
 | SEC-01 (UI), SEC-02 | `tests/e2e/security.spec.js` |
