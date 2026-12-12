@@ -67,7 +67,54 @@ function filterSortMenu(items, { search, category, sort } = {}) {
   return result;
 }
 
+// FR-D2: validate a menu item submitted from the staff menu editor.
+// Returns { valid, errors, value } where value holds the cleaned fields.
+function validateMenuItem(input) {
+  const data = input || {};
+  const errors = [];
+
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  if (name.length === 0) errors.push('Name is required.');
+  else if (name.length > 80) errors.push('Name must be 80 characters or fewer.');
+
+  const description = typeof data.description === 'string' ? data.description.trim() : '';
+  if (description.length > 300) errors.push('Description must be 300 characters or fewer.');
+
+  const code = typeof data.code === 'string' ? data.code.trim() : '';
+  if (code.length > 10) errors.push('Code must be 10 characters or fewer.');
+
+  const price = typeof data.price === 'string' && data.price.trim() !== '' ? Number(data.price) : data.price;
+  if (typeof price !== 'number' || !Number.isFinite(price)) errors.push('Price must be a number.');
+  else if (price < 0 || price > 999.99) errors.push('Price must be between $0.00 and $999.99.');
+
+  const categoryId = Number(data.categoryId);
+  if (!Number.isInteger(categoryId) || categoryId <= 0) errors.push('Please choose a category.');
+
+  const imageUrl = typeof data.imageUrl === 'string' ? data.imageUrl.trim() : '';
+  if (imageUrl.length > 500) errors.push('Image URL must be 500 characters or fewer.');
+  else if (imageUrl && !/^(https?:\/\/|\/)[^\s]*$/i.test(imageUrl)) {
+    errors.push('Image URL must start with http://, https:// or /.');
+  }
+
+  const isAvailable = data.isAvailable === undefined ? true : [true, 1, 'true', '1'].includes(data.isAvailable);
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    value: {
+      name,
+      description,
+      code: code || null,
+      price: errors.length === 0 ? Math.round(price * 100) / 100 : price,
+      categoryId,
+      imageUrl: imageUrl || null,
+      isAvailable,
+    },
+  };
+}
+
 module.exports = {
+  validateMenuItem,
   validatePassword,
   isSessionExpired,
   IDLE_TIMEOUT_MS,

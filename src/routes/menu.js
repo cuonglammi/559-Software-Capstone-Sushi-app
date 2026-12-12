@@ -14,6 +14,7 @@ router.get('/menu', (req, res) => {
       `SELECT m.menuItemId, m.code, m.name, m.description, m.price, m.imageUrl,
               m.isAvailable, c.name AS category, c.displayOrder
          FROM MenuItem m JOIN MenuCategory c ON c.categoryId = m.categoryId
+        WHERE m.deletedAt IS NULL
         ORDER BY c.displayOrder, m.code`
     )
     .all();
@@ -69,7 +70,7 @@ router.post('/orders', (req, res) => {
   }
 
   const itemStmt = db.prepare(
-    'SELECT menuItemId, isAvailable FROM MenuItem WHERE menuItemId = ?'
+    'SELECT menuItemId, isAvailable FROM MenuItem WHERE menuItemId = ? AND deletedAt IS NULL'
   );
   for (const entry of items) {
     if (!isValidQuantity(Number(entry.quantity))) {

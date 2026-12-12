@@ -75,4 +75,12 @@ CREATE TABLE IF NOT EXISTS OrderItem (
 );
 `);
 
+// Menu items are soft-deleted (deletedAt set) so past orders that reference
+// them keep their name and price. Add the column to databases created before
+// staff menu management existed.
+const menuItemColumns = db.prepare('PRAGMA table_info(MenuItem)').all().map((c) => c.name);
+if (!menuItemColumns.includes('deletedAt')) {
+  db.exec('ALTER TABLE MenuItem ADD COLUMN deletedAt TEXT');
+}
+
 module.exports = db;
