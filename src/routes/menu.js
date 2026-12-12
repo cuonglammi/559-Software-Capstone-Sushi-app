@@ -70,7 +70,7 @@ router.post('/orders', (req, res) => {
   }
 
   const itemStmt = db.prepare(
-    'SELECT menuItemId, isAvailable FROM MenuItem WHERE menuItemId = ? AND deletedAt IS NULL'
+    'SELECT menuItemId, isAvailable, price FROM MenuItem WHERE menuItemId = ? AND deletedAt IS NULL'
   );
   for (const entry of items) {
     if (!isValidQuantity(Number(entry.quantity))) {
@@ -87,11 +87,12 @@ router.post('/orders', (req, res) => {
 
   const insertOrder = db.prepare('INSERT INTO CustomerOrder (sessionId) VALUES (?)');
   const insertItem = db.prepare(
-    'INSERT INTO OrderItem (orderId, menuItemId, quantity, notes) VALUES (?, ?, ?, ?)'
+    'INSERT INTO OrderItem (orderId, menuItemId, quantity, notes, unitPrice) VALUES (?, ?, ?, ?, ?)'
   );
   const orderId = insertOrder.run(session.sessionId).lastInsertRowid;
   for (const entry of items) {
-    insertItem.run(orderId, Number(entry.menuItemId), Number(entry.quantity), entry.notes ? String(entry.notes) : null);
+    const { price } = itemStmt.get(Number(entry.menuItemId));
+    insertItem.run(orderId, Number(entry.menuItemId), Number(entry.quantity), entry.notes ? String(entry.notes) : null, price);
   }
 
   // FR-U8: confirmation payload shown on the customer interface.
@@ -112,7 +113,7 @@ router.get('/sessions/:id/orders', (req, res) => {
     )
     .all(sessionId);
   const itemsStmt = db.prepare(
-    `SELECT oi.quantity, oi.notes, m.name, m.price
+    `SELECT oi.quantity, oi.notes, m.name, COALESCE(oi.unitPrice, m.price) AS price
        FROM OrderItem oi JOIN MenuItem m ON m.menuItemId = oi.menuItemId
       WHERE oi.orderId = ?`
   );

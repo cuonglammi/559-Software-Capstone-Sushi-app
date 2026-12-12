@@ -18,9 +18,12 @@ form.addEventListener('submit', async (event) => {
     const user = await api('/api/auth/login', { method: 'POST', body: { username, password } });
     // Return to the staff page that sent the user here (same-site paths only).
     const next = new URLSearchParams(window.location.search).get('next');
-    if (next && next.startsWith('/') && !next.startsWith('//')) {
-      window.location.href = next;
-      return;
+    if (next) {
+      const target = new URL(next, window.location.origin);
+      if (target.origin === window.location.origin) {
+        window.location.href = target.pathname + target.search + target.hash;
+        return;
+      }
     }
     window.location.href = user.role === 'kitchen' ? '/kitchen.html' : '/dashboard.html';
   } catch (err) {

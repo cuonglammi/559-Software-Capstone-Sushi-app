@@ -71,7 +71,7 @@ router.get('/sessions', requireAuth, (req, res) => {
   const ordersStmt = db.prepare(
     `SELECT o.orderId, o.status, o.submittedAt,
             (SELECT COUNT(*) FROM OrderItem oi WHERE oi.orderId = o.orderId) AS itemCount,
-            (SELECT ROUND(SUM(oi.quantity * m.price), 2)
+            (SELECT ROUND(SUM(oi.quantity * COALESCE(oi.unitPrice, m.price)), 2)
                FROM OrderItem oi JOIN MenuItem m ON m.menuItemId = oi.menuItemId
               WHERE oi.orderId = o.orderId) AS total
        FROM CustomerOrder o

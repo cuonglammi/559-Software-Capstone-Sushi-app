@@ -103,6 +103,22 @@ describe('staff menu CRUD API', () => {
     expect(badCat.data.error).toMatch(/category/);
   });
 
+  it('keeps past order totals when a price changes', async () => {
+    const cats = (await call('GET', '/api/staff/categories')).data;
+    const { data: item } = await call('POST', '/api/staff/menu', { name: 'Price Test', categoryId: cats[0].categoryId, price: 6.99 });
+    const opened = await call('POST', '/api/sessions', { tableNumber: 3, customers: 2, ayce: false });
+    const order = await call('POST', '/api/orders', {
+      sessionId: opened.data.sessionId, items: [{ menuItemId: item.menuItemId, quantity: 2 }],
+    }, { auth: false });
+    expect(order.status).toBe(201);
+    await call('PUT', `/api/staff/menu/${item.menuItemId}`, { name: 'Price Test', categoryId: cats[0].categoryId, price: 10 });
+    const sessions = (await call('GET', '/api/sessions?active=true')).data;
+    const s = sessions.find((x) => x.sessionId === opened.data.sessionId);
+    expect(s.orders[0].total).toBe(13.98);
+    const guestOrders = (await call('GET', `/api/sessions/${opened.data.sessionId}/orders`, null, { auth: false })).data;
+    expect(guestOrders[0].items[0].price).toBe(6.99);
+  });
+
   it('keeps deleted items out of new orders', async () => {
     const cats = (await call('GET', '/api/staff/categories')).data;
     const { data: item } = await call('POST', '/api/staff/menu', { name: 'Temp', categoryId: cats[0].categoryId, price: 1 });

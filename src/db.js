@@ -83,4 +83,14 @@ if (!menuItemColumns.includes('deletedAt')) {
   db.exec('ALTER TABLE MenuItem ADD COLUMN deletedAt TEXT');
 }
 
+// Order items keep the price charged when the order was placed, so later
+// menu price edits do not change past order totals. Older rows are
+// backfilled with the item's price at upgrade time.
+const orderItemColumns = db.prepare('PRAGMA table_info(OrderItem)').all().map((c) => c.name);
+if (!orderItemColumns.includes('unitPrice')) {
+  db.exec('ALTER TABLE OrderItem ADD COLUMN unitPrice REAL');
+  db.exec(`UPDATE OrderItem SET unitPrice =
+             (SELECT price FROM MenuItem WHERE MenuItem.menuItemId = OrderItem.menuItemId)`);
+}
+
 module.exports = db;
