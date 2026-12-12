@@ -8,7 +8,8 @@ import {
   cartTotal,
   canTransition,
   filterSortMenu,
-} from '../src/validation';
+  validateMenuItem,
+} from '../../src/validation';
 
 // UT-01: Password policy validation (FR-A2)
 describe('UT-01 password policy', () => {
@@ -134,5 +135,44 @@ describe('UT-05 order status transitions', () => {
   it('rejects unknown statuses', () => {
     expect(canTransition('Pending', 'Delivered')).toBe(false);
     expect(canTransition('Nope', 'Completed')).toBe(false);
+  });
+});
+
+// Menu management input rules (FR-D2, menu item CRUD)
+describe('Menu item validation', () => {
+  const valid = { name: '  Rainbow Roll ', code: 'r5', categoryId: 3, price: 13.5, description: 'Assorted fish' };
+
+  it('accepts and normalizes a valid item', () => {
+    const result = validateMenuItem(valid);
+    expect(result.valid).toBe(true);
+    expect(result.value).toMatchObject({ name: 'Rainbow Roll', code: 'R5', price: 13.5, isAvailable: 1, imageUrl: null });
+  });
+
+  it('allows a price of 0 for AYCE-only items', () => {
+    expect(validateMenuItem({ ...valid, price: 0 }).valid).toBe(true);
+  });
+
+  it('rejects missing name, bad price and missing category', () => {
+    const result = validateMenuItem({ name: ' ', price: -1, categoryId: 0 });
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/Name is required/);
+    expect(result.errors.join(' ')).toMatch(/Price must be/);
+    expect(result.errors.join(' ')).toMatch(/category/);
+  });
+
+  it('rejects prices with more than two decimals or above the limit', () => {
+    expect(validateMenuItem({ ...valid, price: 4.999 }).valid).toBe(false);
+    expect(validateMenuItem({ ...valid, price: 1000 }).valid).toBe(false);
+    expect(validateMenuItem({ ...valid, price: '' }).valid).toBe(false);
+  });
+
+  it('only accepts https image URLs', () => {
+    expect(validateMenuItem({ ...valid, imageUrl: 'https://example.com/roll.jpg' }).valid).toBe(true);
+    expect(validateMenuItem({ ...valid, imageUrl: 'javascript:alert(1)' }).valid).toBe(false);
+    expect(validateMenuItem({ ...valid, imageUrl: 'http://example.com/roll.jpg' }).valid).toBe(false);
+  });
+
+  it('stores unavailable when isAvailable is false', () => {
+    expect(validateMenuItem({ ...valid, isAvailable: false }).value.isAvailable).toBe(0);
   });
 });

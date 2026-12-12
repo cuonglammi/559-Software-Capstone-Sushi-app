@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS MenuItem (
   description  TEXT NOT NULL DEFAULT '',
   price        REAL NOT NULL CHECK (price >= 0),
   imageUrl     TEXT,
-  isAvailable  INTEGER NOT NULL DEFAULT 1
+  isAvailable  INTEGER NOT NULL DEFAULT 1,
+  isDeleted    INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS CustomerOrder (
@@ -74,5 +75,11 @@ CREATE TABLE IF NOT EXISTS OrderItem (
                CHECK (prepStatus IN ('Pending', 'In Progress', 'Ready'))
 );
 `);
+
+// Databases created before menu management existed lack the isDeleted column.
+const menuColumns = db.prepare('PRAGMA table_info(MenuItem)').all().map((c) => c.name);
+if (!menuColumns.includes('isDeleted')) {
+  db.exec('ALTER TABLE MenuItem ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0');
+}
 
 module.exports = db;

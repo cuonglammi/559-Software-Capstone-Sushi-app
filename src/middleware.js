@@ -45,7 +45,9 @@ function requireRole(...roles) {
 // and staff opening another role's page go to their own home page, so the
 // page itself is never sent to someone who may not use it. With no roles
 // given, any logged-in staff member may open the page.
-function requirePage(...roles) {
+function requirePage(...args) {
+  // Accepts requirePage('server'), requirePage(['server']) or requirePage(null).
+  const roles = args.flat().filter(Boolean);
   return (req, res, next) => {
     // Staff pages must not be cached, so Back after logout cannot show them.
     res.set('Cache-Control', 'no-store');
@@ -62,6 +64,9 @@ function requirePage(...roles) {
 
 // NFR-1: friendly message to the client, detailed log server-side only.
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
+  if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') {
+    return res.status(400).json({ error: 'Invalid request - please try again.' });
+  }
   console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, err);
   res.status(500).json({ error: 'Something went wrong - please try again.' });
 }

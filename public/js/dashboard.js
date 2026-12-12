@@ -48,7 +48,9 @@ function renderSession(s) {
   if (s.orders.length === 0) {
     ordersContent = el('p', { class: 'hint', text: 'No orders yet.' });
   } else {
-    ordersContent = el('table', { class: 'data' }, [
+    ordersContent = el('div', {
+      class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': `Orders for table ${s.tableNumber}`,
+    }, el('table', { class: 'data' }, [
       el('thead', {}, el('tr', {}, [
         el('th', { text: 'Order' }),
         el('th', { text: 'Items' }),
@@ -65,7 +67,7 @@ function renderSession(s) {
           el('td', { text: o.submittedAt }),
         ])
       )),
-    ]);
+    ]));
   }
 
   return el('div', { class: 'card' }, [header, ordersContent]);

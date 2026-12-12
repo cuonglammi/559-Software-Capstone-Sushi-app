@@ -49,6 +49,7 @@ function renderMenuItem(item) {
   const qtyInput = el('input', { type: 'number', min: '1', max: '10', value: '1', 'aria-label': `Quantity for ${item.name}` });
   const notesInput = el('input', { type: 'text', maxlength: '300', placeholder: 'Notes, e.g. no wasabi', 'aria-label': `Notes for ${item.name}` });
   return el('div', { class: 'menu-item' }, [
+    item.imageUrl ? el('img', { src: item.imageUrl, alt: item.name, loading: 'lazy' }) : null,
     el('div', { class: 'name', text: (item.code ? item.code + ' · ' : '') + item.name }),
     el('div', { class: 'desc', text: item.description }),
     el('div', { class: 'price', text: session && session.isAyce ? 'Included (AYCE)' : money(item.price) }),
@@ -71,13 +72,17 @@ function renderMenuItem(item) {
   ]);
 }
 
+let menuRequestId = 0;
+
 async function loadMenu() {
+  const requestId = ++menuRequestId;
   const params = new URLSearchParams();
   if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
   if (categorySelect.value) params.set('category', categorySelect.value);
   if (sortSelect.value) params.set('sort', sortSelect.value);
   try {
     const data = await api('/api/menu?' + params.toString());
+    if (requestId !== menuRequestId) return; // a newer search has started
     if (categorySelect.options.length === 1) {
       for (const name of data.categories) {
         categorySelect.append(el('option', { value: name, text: name }));
@@ -106,7 +111,9 @@ function renderCartDialog() {
     totalBox.textContent = '';
     return;
   }
-  itemsBox.replaceChildren(
+  itemsBox.replaceChildren(el('div', {
+    class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Cart items',
+  },
     el('table', { class: 'data' }, [
       el('thead', {}, el('tr', {}, [
         el('th', { text: 'Item' }), el('th', { text: 'Qty' }), el('th', { text: 'Notes' }),
@@ -139,7 +146,7 @@ function renderCartDialog() {
         ]);
       })),
     ])
-  );
+  ));
   totalBox.textContent = session && session.isAyce
     ? 'All You Can Eat — no per-item charge.'
     : 'Total: ' + money(cartTotal());

@@ -1,0 +1,2425 @@
+{
+  "info": {
+    "name": "Sushi Order Application - API Tests",
+    "description": "Automated API regression suite for the Sushi Order Application (Milestone 4 testing plan, API-01 to API-08 plus SEC-01 and NFR checks). Run in order: requests share a cookie session and collection variables. Run with `npm run test:api`, which starts a fresh test database, or import into Postman and point {{baseUrl}} at a freshly started server.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "NFR-1 / NFR-4 Error handling and security headers",
+      "description": "NFR-1, NFR-4",
+      "item": [
+        {
+          "name": "Unknown API route returns a friendly JSON error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error message is user-friendly JSON', () => pm.expect(pm.response.json().error).to.be.a('string'));",
+                  "pm.test('Response does not expose internal details', () => {",
+                  "  pm.expect(pm.response.text()).to.not.match(/SQLITE|SyntaxError|stack|node_modules|at \\w+ \\(/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/does-not-exist"
+          }
+        },
+        {
+          "name": "Malformed JSON is rejected without internals",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Friendly error message', () => pm.expect(pm.response.json().error).to.match(/invalid request/i));",
+                  "pm.test('Response does not expose internal details', () => {",
+                  "  pm.expect(pm.response.text()).to.not.match(/SQLITE|SyntaxError|stack|node_modules|at \\w+ \\(/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"server01\", bad json"
+            }
+          }
+        },
+        {
+          "name": "Content Security Policy header is set",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('CSP restricts scripts to same origin', () => {",
+                  "  const csp = pm.response.headers.get('Content-Security-Policy');",
+                  "  pm.expect(csp).to.include(\"script-src 'self'\");",
+                  "  pm.expect(csp).to.include(\"object-src 'none'\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/login.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ROLE Staff pages require login",
+      "description": "FR-A1: staff HTML pages are guarded on the server, not just in the browser.",
+      "item": [
+        {
+          "name": "ROLE: Logged-out visitor is sent from the kitchen page to login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Redirects (302)', () => pm.response.to.have.status(302));",
+                  "pm.test('Goes to /login.html', () => pm.expect(pm.response.headers.get('Location')).to.eql('/login.html'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/kitchen.html"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "ROLE: Logged-out visitor is sent from the dashboard to login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Redirects (302)', () => pm.response.to.have.status(302));",
+                  "pm.test('Goes to /login.html', () => pm.expect(pm.response.headers.get('Location')).to.eql('/login.html'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dashboard.html"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "ROLE: Logged-out visitor is sent from menu management to login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Redirects (302)', () => pm.response.to.have.status(302));",
+                  "pm.test('Goes to /login.html', () => pm.expect(pm.response.headers.get('Location')).to.eql('/login.html'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/menu-admin.html"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "ROLE: Logged-out visitor cannot use the menu management API",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items"
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-01 Login",
+      "description": "FR-A1, NFR-1, SEC-01",
+      "item": [
+        {
+          "name": "Reject invalid password (TD-08)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "",
+                  "pm.test('Generic error message', () => pm.expect(pm.response.json().error).to.eql('Invalid username or password.'));",
+                  "pm.test('Response does not expose internal details', () => {",
+                  "  pm.expect(pm.response.text()).to.not.match(/SQLITE|SyntaxError|stack|node_modules|at \\w+ \\(/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"server01\",\n  \"password\": \"WrongPass1!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Unknown user gets the same message (no user enumeration)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "",
+                  "pm.test('Same generic error message', () => pm.expect(pm.response.json().error).to.eql('Invalid username or password.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"nobody\",\n  \"password\": \"Whatever1!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "SEC-01 SQL injection in login is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Response does not expose internal details', () => {",
+                  "  pm.expect(pm.response.text()).to.not.match(/SQLITE|SyntaxError|stack|node_modules|at \\w+ \\(/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"' OR 1=1 --\",\n  \"password\": \"' OR '1'='1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject missing credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Kitchen login (TD-02)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Role is kitchen', () => pm.expect(pm.response.json().role).to.eql('kitchen'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"kitchen01\",\n  \"password\": \"Kitch3n@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Log out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "Server login (TD-01)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Role is server and no password hash is returned', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.role).to.eql('server');",
+                  "  pm.expect(body).to.not.have.property('passwordHash');",
+                  "});",
+                  "pm.test('NFR-6 session cookie is HttpOnly and SameSite', () => {",
+                  "  const cookie = pm.response.headers.get('Set-Cookie');",
+                  "  pm.expect(cookie).to.match(/HttpOnly/i);",
+                  "  pm.expect(cookie).to.match(/SameSite=Lax/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"server01\",\n  \"password\": \"Srvr@123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-02 Profile view and update",
+      "description": "FR-P1, FR-P2",
+      "item": [
+        {
+          "name": "View own profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Shows username, full name and role', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.username).to.eql('server01');",
+                  "  pm.expect(body.role).to.eql('server');",
+                  "  pm.expect(body.fullName).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body).to.not.have.property('passwordHash');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          }
+        },
+        {
+          "name": "Update full name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Alex Nguyen\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Profile shows the new name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Full name was updated', () => pm.expect(pm.response.json().fullName).to.eql('Alex Nguyen'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          }
+        },
+        {
+          "name": "Reject a blank name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"   \"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-04 Create table session",
+      "description": "FR-D1, FR-D3, FR-U9",
+      "item": [
+        {
+          "name": "List restaurant tables",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Table 12 exists with capacity 4 (TD-03)', () => {",
+                  "  const t = pm.response.json().find((x) => x.tableNumber === 12);",
+                  "  pm.expect(t).to.be.an('object');",
+                  "  pm.expect(t.capacity).to.eql(4);",
+                  "  pm.expect(t.activeSessions).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tables"
+          }
+        },
+        {
+          "name": "Create AYCE session for table 12 (TD-04)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Session has correct metadata and a start timestamp', () => {",
+                  "  const s = pm.response.json();",
+                  "  pm.expect(s.tableNumber).to.eql(12);",
+                  "  pm.expect(s.customerCount).to.eql(4);",
+                  "  pm.expect(s.isAyce).to.eql(1);",
+                  "  pm.expect(s.startedAt).to.be.a('string').and.not.empty;",
+                  "  pm.expect(s.endedAt).to.eql(null);",
+                  "  pm.collectionVariables.set('sessionId', s.sessionId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableNumber\": 12,\n  \"customers\": 4,\n  \"ayce\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject a second session on the same table",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableNumber\": 12,\n  \"customers\": 2,\n  \"ayce\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject an invalid guest count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableNumber\": 5,\n  \"customers\": 0,\n  \"ayce\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject an unknown table",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableNumber\": 999,\n  \"customers\": 2,\n  \"ayce\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Table 12 now shows as in use",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Table 12 has one active session', () => {",
+                  "  const t = pm.response.json().find((x) => x.tableNumber === 12);",
+                  "  pm.expect(t.activeSessions).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tables"
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-05 Menu retrieval",
+      "description": "FR-D2, FR-U1, FR-U2, FR-U3, FR-U4, SEC-01",
+      "item": [
+        {
+          "name": "Full menu grouped by category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Categories are listed in menu order', () => {",
+                  "  pm.expect(body.categories).to.eql(['Appetizers', 'Nigiri', 'Rolls', 'Beverages']);",
+                  "  pm.expect(Object.keys(body.grouped)).to.eql(body.categories);",
+                  "});",
+                  "pm.test('Every item has the required metadata', () => {",
+                  "  body.items.forEach((item) => {",
+                  "    pm.expect(item.name).to.be.a('string');",
+                  "    pm.expect(item.description).to.be.a('string');",
+                  "    pm.expect(item.category).to.be.a('string');",
+                  "    pm.expect(item.price).to.be.a('number');",
+                  "    pm.expect(item).to.have.property('imageUrl');",
+                  "    pm.expect([0, 1]).to.include(item.isAvailable);",
+                  "  });",
+                  "});",
+                  "const byName = (n) => body.items.find((i) => i.name === n);",
+                  "pm.collectionVariables.set('californiaId', byName('California Roll').menuItemId);",
+                  "pm.collectionVariables.set('greenTeaId', byName('Green Tea').menuItemId);",
+                  "pm.collectionVariables.set('unagiId', byName('Unagi Nigiri').menuItemId);",
+                  "pm.test('TD-06 prices are correct', () => {",
+                  "  pm.expect(byName('California Roll').price).to.eql(8.99);",
+                  "  pm.expect(byName('Salmon Nigiri').price).to.eql(5.99);",
+                  "  pm.expect(byName('Green Tea').price).to.eql(2.5);",
+                  "});",
+                  "pm.test('Unavailable items are flagged', () => pm.expect(byName('Unagi Nigiri').isAvailable).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu"
+          }
+        },
+        {
+          "name": "Search salmon + filter Nigiri + sort price ascending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only Salmon Nigiri matches', () => {",
+                  "  pm.expect(pm.response.json().items.map((i) => i.name)).to.eql(['Salmon Nigiri']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=salmon&category=Nigiri&sort=priceAsc"
+          }
+        },
+        {
+          "name": "Filter Nigiri sorted by price ascending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const items = pm.response.json().items;",
+                  "pm.test('All items are Nigiri', () => items.forEach((i) => pm.expect(i.category).to.eql('Nigiri')));",
+                  "pm.test('Prices are ascending', () => {",
+                  "  for (let k = 1; k < items.length; k++) pm.expect(items[k].price).to.be.at.least(items[k - 1].price);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?category=Nigiri&sort=priceAsc"
+          }
+        },
+        {
+          "name": "Sort by price descending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const items = pm.response.json().items;",
+                  "pm.test('Prices are descending', () => {",
+                  "  for (let k = 1; k < items.length; k++) pm.expect(items[k].price).to.be.at.most(items[k - 1].price);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?sort=priceDesc"
+          }
+        },
+        {
+          "name": "Sort by name alphabetically",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const names = pm.response.json().items.map((i) => i.name);",
+                  "pm.test('Names are alphabetical', () => pm.expect(names).to.eql([...names].sort((a, b) => a.localeCompare(b))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?sort=nameAsc"
+          }
+        },
+        {
+          "name": "Search matches description keywords",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const items = pm.response.json().items;",
+                  "pm.test('Results include California Roll via its description', () => {",
+                  "  pm.expect(items.map((i) => i.name)).to.include('California Roll');",
+                  "  items.forEach((i) => pm.expect((i.name + ' ' + i.description).toLowerCase()).to.include('avocado'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=avocado"
+          }
+        },
+        {
+          "name": "SEC-01 SQL injection in search returns no rows",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Payload is treated as plain text', () => pm.expect(pm.response.json().items).to.have.length(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=%27%20OR%201%3D1%20--"
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-06 Order submission",
+      "description": "FR-D4, FR-D5, FR-U5, FR-U7, FR-U8, SEC-01",
+      "item": [
+        {
+          "name": "Customer resolves the active session for table 12",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Matches the session the server opened', () => {",
+                  "  pm.expect(pm.response.json().sessionId).to.eql(Number(pm.collectionVariables.get('sessionId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/table/12/session"
+          }
+        },
+        {
+          "name": "Submit order: 2 California Roll (No wasabi) + 1 Green Tea",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('FR-U8 confirmation message is returned', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.ok).to.eql(true);",
+                  "  pm.expect(body.orderId).to.be.a('number');",
+                  "  pm.expect(body.message).to.match(/sent to the kitchen/i);",
+                  "  pm.collectionVariables.set('orderId', body.orderId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": {{sessionId}},\n  \"items\": [\n    { \"menuItemId\": {{californiaId}}, \"quantity\": 2, \"notes\": \"No wasabi\" },\n    { \"menuItemId\": {{greenTeaId}}, \"quantity\": 1 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Order and order items are stored with Pending status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Order is Pending with both items and the note', () => {",
+                  "  const order = pm.response.json().find((o) => o.orderId === Number(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(order.status).to.eql('Pending');",
+                  "  pm.expect(order.submittedAt).to.be.a('string');",
+                  "  pm.expect(order.items).to.have.length(2);",
+                  "  const roll = order.items.find((i) => i.name === 'California Roll');",
+                  "  pm.expect(roll.quantity).to.eql(2);",
+                  "  pm.expect(roll.notes).to.eql('No wasabi');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions/{{sessionId}}/orders"
+          }
+        },
+        {
+          "name": "Reject quantity above 10",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"sessionId\": {{sessionId}}, \"items\": [ { \"menuItemId\": {{californiaId}}, \"quantity\": 11 } ] }"
+            }
+          }
+        },
+        {
+          "name": "Reject quantity of 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"sessionId\": {{sessionId}}, \"items\": [ { \"menuItemId\": {{californiaId}}, \"quantity\": 0 } ] }"
+            }
+          }
+        },
+        {
+          "name": "Reject an empty cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"sessionId\": {{sessionId}}, \"items\": [] }"
+            }
+          }
+        },
+        {
+          "name": "Reject an unavailable item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"sessionId\": {{sessionId}}, \"items\": [ { \"menuItemId\": {{unagiId}}, \"quantity\": 1 } ] }"
+            }
+          }
+        },
+        {
+          "name": "SEC-01 SQL injection in notes is stored as plain text",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('secondOrderId', pm.response.json().orderId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"sessionId\": {{sessionId}}, \"items\": [ { \"menuItemId\": {{greenTeaId}}, \"quantity\": 1, \"notes\": \"'); DROP TABLE OrderItem; --\" } ] }"
+            }
+          }
+        },
+        {
+          "name": "SEC-01 database is intact and note is unchanged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Both orders still exist and the payload was stored literally', () => {",
+                  "  const orders = pm.response.json();",
+                  "  pm.expect(orders).to.have.length(2);",
+                  "  const second = orders.find((o) => o.orderId === Number(pm.collectionVariables.get('secondOrderId')));",
+                  "  pm.expect(second.items[0].notes).to.eql(\"'); DROP TABLE OrderItem; --\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions/{{sessionId}}/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-08 Kitchen queue and status updates",
+      "description": "FR-U12, FR-U13, FR-U14",
+      "item": [
+        {
+          "name": "Log out server",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "Kitchen queue requires login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/kitchen/queue"
+          }
+        },
+        {
+          "name": "Kitchen login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"kitchen01\",\n  \"password\": \"Kitch3n@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pending queue contains the new order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Order is Pending for table 12 with its note', () => {",
+                  "  const order = pm.response.json().find((o) => o.orderId === Number(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(order.status).to.eql('Pending');",
+                  "  pm.expect(order.tableNumber).to.eql(12);",
+                  "  pm.expect(order.items.map((i) => i.notes)).to.include('No wasabi');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/kitchen/queue"
+          }
+        },
+        {
+          "name": "Kitchen staff cannot open table sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableNumber\": 5,\n  \"customers\": 2,\n  \"ayce\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "ROLE: Kitchen staff cannot list table sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions"
+          }
+        },
+        {
+          "name": "ROLE: Kitchen staff cannot list tables",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tables"
+          }
+        },
+        {
+          "name": "ROLE: Kitchen staff cannot manage the menu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nope\",\n  \"categoryId\": 1,\n  \"price\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "ROLE: Kitchen staff are sent from the server dashboard to the kitchen queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Redirects (302)', () => pm.response.to.have.status(302));",
+                  "pm.test('Goes to /kitchen.html', () => pm.expect(pm.response.headers.get('Location')).to.eql('/kitchen.html'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dashboard.html"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "ROLE: Kitchen staff can open the kitchen page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/kitchen.html"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Reject skipping straight to Completed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject an unknown status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Delivered\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Start preparing (In Progress)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is In Progress', () => pm.expect(pm.response.json().status).to.eql('In Progress'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Mark Completed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is Completed', () => pm.expect(pm.response.json().status).to.eql('Completed'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Completed order leaves the queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Order is no longer in the queue', () => {",
+                  "  const ids = pm.response.json().map((o) => o.orderId);",
+                  "  pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('orderId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/kitchen/queue"
+          }
+        },
+        {
+          "name": "Completed order cannot move backwards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel the second order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{secondOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-07 Active sessions and close session",
+      "description": "FR-U10, FR-U11",
+      "item": [
+        {
+          "name": "Log out kitchen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "Server login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"server01\",\n  \"password\": \"Srvr@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "ROLE: Server cannot read the kitchen queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/kitchen/queue"
+          }
+        },
+        {
+          "name": "ROLE: Server cannot change an order status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{secondOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\"\n}"
+            }
+          }
+        },
+        {
+          "name": "ROLE: Server is sent from the kitchen page to the dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Redirects (302)', () => pm.response.to.have.status(302));",
+                  "pm.test('Goes to /dashboard.html', () => pm.expect(pm.response.headers.get('Location')).to.eql('/dashboard.html'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/kitchen.html"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Active sessions include their orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Table 12 session lists both orders with statuses and totals', () => {",
+                  "  const s = pm.response.json().find((x) => x.sessionId === Number(pm.collectionVariables.get('sessionId')));",
+                  "  pm.expect(s.tableNumber).to.eql(12);",
+                  "  pm.expect(s.isAyce).to.eql(1);",
+                  "  pm.expect(s.orders).to.have.length(2);",
+                  "  const first = s.orders.find((o) => o.orderId === Number(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(first.status).to.eql('Completed');",
+                  "  pm.expect(first.total).to.eql(20.48);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions"
+          }
+        },
+        {
+          "name": "Close the session for table 12",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions/{{sessionId}}/close"
+          }
+        },
+        {
+          "name": "Closed session is no longer active",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session is not in the active list', () => {",
+                  "  const ids = pm.response.json().map((x) => x.sessionId);",
+                  "  pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('sessionId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions"
+          }
+        },
+        {
+          "name": "Cannot close the same session twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions/{{sessionId}}/close"
+          }
+        },
+        {
+          "name": "Closed session rejects new orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Message explains the session is closed', () => pm.expect(pm.response.json().error).to.match(/closed/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"sessionId\": {{sessionId}}, \"items\": [ { \"menuItemId\": {{greenTeaId}}, \"quantity\": 1 } ] }"
+            }
+          }
+        },
+        {
+          "name": "Customer view no longer finds a session for table 12",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/table/12/session"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CRUD Menu item management",
+      "description": "Create, read, update and delete menu items (FR-D2). Runs as the logged-in server.",
+      "item": [
+        {
+          "name": "Read: categories for the form",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const rolls = pm.response.json().find((c) => c.name === 'Rolls');",
+                  "pm.test('Rolls category exists', () => pm.expect(rolls).to.be.an('object'));",
+                  "pm.collectionVariables.set('rollsCategoryId', rolls.categoryId);",
+                  "const bev = pm.response.json().find((c) => c.name === 'Beverages');",
+                  "pm.collectionVariables.set('beveragesCategoryId', bev.categoryId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-categories"
+          }
+        },
+        {
+          "name": "Read: list all menu items, including unavailable ones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json();",
+                  "pm.test('Lists the seeded menu', () => pm.expect(items.length).to.be.at.least(15));",
+                  "pm.test('Includes unavailable items for staff', () => pm.expect(items.some((i) => i.isAvailable === 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items"
+          }
+        },
+        {
+          "name": "Create: reject invalid input with every problem listed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains each problem', () => {",
+                  "  const error = pm.response.json().error;",
+                  "  pm.expect(error).to.match(/Name is required/);",
+                  "  pm.expect(error).to.match(/Price must be/);",
+                  "  pm.expect(error).to.match(/category/);",
+                  "  pm.expect(error).to.match(/https/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"categoryId\": 0,\n  \"price\": -5,\n  \"imageUrl\": \"javascript:alert(1)\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create: add Rainbow Roll",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const item = pm.response.json();",
+                  "pm.test('Item is stored with normalized fields', () => {",
+                  "  pm.expect(item.name).to.eql('Rainbow Roll');",
+                  "  pm.expect(item.code).to.eql('R5');",
+                  "  pm.expect(item.category).to.eql('Rolls');",
+                  "  pm.expect(item.price).to.eql(13.5);",
+                  "  pm.expect(item.isAvailable).to.eql(1);",
+                  "});",
+                  "pm.collectionVariables.set('newItemId', item.menuItemId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Rainbow Roll\",\n  \"code\": \"r5\",\n  \"categoryId\": {{rollsCategoryId}},\n  \"price\": 13.5,\n  \"description\": \"California roll topped with assorted fish\",\n  \"isAvailable\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Read: one menu item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns the new item', () => pm.expect(pm.response.json().name).to.eql('Rainbow Roll'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}"
+          }
+        },
+        {
+          "name": "Read: new item appears on the customer menu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Customers can see it', () => pm.expect(pm.response.json().items.map((i) => i.name)).to.eql(['Rainbow Roll']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=rainbow"
+          }
+        },
+        {
+          "name": "Update: change name, price and category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Changes are saved', () => {",
+                  "  const item = pm.response.json();",
+                  "  pm.expect(item.name).to.eql('Rainbow Roll Deluxe');",
+                  "  pm.expect(item.price).to.eql(14.99);",
+                  "  pm.expect(item.description).to.eql('Now with extra salmon');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Rainbow Roll Deluxe\",\n  \"code\": \"R5\",\n  \"categoryId\": {{rollsCategoryId}},\n  \"price\": 14.99,\n  \"description\": \"Now with extra salmon\",\n  \"isAvailable\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Update: reject invalid changes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Rainbow Roll Deluxe\", \"categoryId\": {{rollsCategoryId}}, \"price\": 4.999 }"
+            }
+          }
+        },
+        {
+          "name": "Update: mark unavailable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Item is unavailable', () => pm.expect(pm.response.json().isAvailable).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Update: customer menu shows the item as unavailable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Listed but not orderable', () => {",
+                  "  const item = pm.response.json().items[0];",
+                  "  pm.expect(item.name).to.eql('Rainbow Roll Deluxe');",
+                  "  pm.expect(item.isAvailable).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=rainbow"
+          }
+        },
+        {
+          "name": "Update: mark available again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Item is available', () => pm.expect(pm.response.json().isAvailable).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete: remove an item that was never ordered",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Item is deleted from the database', () => pm.expect(pm.response.json().result).to.eql('deleted'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}"
+          }
+        },
+        {
+          "name": "Delete: item is gone",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items/{{newItemId}}"
+          }
+        },
+        {
+          "name": "Delete: item is gone from the customer menu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No longer listed', () => pm.expect(pm.response.json().items).to.have.length(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=rainbow"
+          }
+        },
+        {
+          "name": "Delete: an item with past orders is archived, not destroyed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Item is archived', () => pm.expect(pm.response.json().result).to.eql('archived'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items/{{greenTeaId}}"
+          }
+        },
+        {
+          "name": "Delete: archived item leaves the menu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No longer listed', () => pm.expect(pm.response.json().items).to.have.length(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu?search=green%20tea"
+          }
+        },
+        {
+          "name": "Delete: past orders still show the archived item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Order history is intact', () => {",
+                  "  const names = pm.response.json().flatMap((o) => o.items.map((i) => i.name));",
+                  "  pm.expect(names).to.include('Green Tea');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/sessions/{{sessionId}}/orders"
+          }
+        },
+        {
+          "name": "Delete: unknown item returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/menu-items/99999"
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-03 Password change",
+      "description": "FR-A2, FR-A3, NFR-3",
+      "item": [
+        {
+          "name": "Reject an incorrect current password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"WrongPass1!\",\n  \"newPassword\": \"N3wP@ss1!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject a weak new password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains which rules failed', () => pm.expect(pm.response.json().error).to.match(/uppercase/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Srvr@123\",\n  \"newPassword\": \"password\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Change password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Srvr@123\",\n  \"newPassword\": \"N3wP@ss1!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Log out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "Old password no longer works",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"server01\",\n  \"password\": \"Srvr@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "New password works",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"server01\",\n  \"password\": \"N3wP@ss1!\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

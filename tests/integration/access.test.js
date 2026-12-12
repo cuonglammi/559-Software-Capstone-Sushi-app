@@ -14,7 +14,7 @@ let server;
 let base;
 
 beforeAll(async () => {
-  const app = require('../server.js');
+  const app = require('../../server.js');
   await new Promise((resolve) => {
     server = app.listen(0, resolve);
   });
@@ -55,7 +55,7 @@ async function loggedIn(username, password) {
 describe('logged-out visitors', () => {
   const req = client();
 
-  it.each(['/kitchen.html', '/dashboard.html', '/profile.html'])(
+  it.each(['/kitchen.html', '/dashboard.html', '/menu-admin.html', '/profile.html'])(
     'are redirected from %s to the login page',
     async (page) => {
       const res = await req(page);
@@ -64,12 +64,12 @@ describe('logged-out visitors', () => {
     }
   );
 
-  it.each(['/%6bitchen.html', '/%64ashboard.html', '/%70rofile.html'])(
+  it.each(['/%6bitchen.html', '/%64ashboard.html', '/%70rofile.html', '/%6denu-admin.html'])(
     'cannot get a staff page through the encoded path %s',
     async (page) => {
       const res = await req(page);
       expect(res.status).not.toBe(200);
-      expect(await res.text()).not.toMatch(/Kitchen Queue|Server Dashboard|My Profile/);
+      expect(await res.text()).not.toMatch(/Kitchen Queue|Server Dashboard|My Profile|Menu management/i);
     }
   );
 
@@ -111,6 +111,7 @@ describe('servers', () => {
 
   it('can use their dashboard, tables, sessions and profile', async () => {
     expect((await req('/dashboard.html')).status).toBe(200);
+    expect((await req('/menu-admin.html')).status).toBe(200);
     expect((await req('/profile.html')).status).toBe(200);
     expect((await req('/api/tables')).status).toBe(200);
     expect((await req('/api/sessions')).status).toBe(200);
@@ -123,8 +124,8 @@ describe('kitchen staff', () => {
     req = await loggedIn('kitchen01', 'Kitch3n@123');
   });
 
-  it('are sent from the server dashboard to the kitchen page', async () => {
-    const res = await req('/dashboard.html');
+  it.each(['/dashboard.html', '/menu-admin.html'])('are sent from %s to the kitchen page', async (page) => {
+    const res = await req(page);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe('/kitchen.html');
   });

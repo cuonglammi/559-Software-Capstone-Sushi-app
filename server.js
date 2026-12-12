@@ -23,7 +23,7 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'https:'], // menu item photos may be hosted elsewhere
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
       },
@@ -65,6 +65,7 @@ app.use('/api', require('./src/routes/auth'));
 app.use('/api', require('./src/routes/sessions'));
 app.use('/api', require('./src/routes/menu'));
 app.use('/api', require('./src/routes/kitchen'));
+app.use('/api', require('./src/routes/menuAdmin'));
 
 // FR-A1: staff pages live in views/, outside the public static folder, so the
 // only way to get them is through these guarded routes. (Keeping them in
@@ -74,6 +75,7 @@ const staffPage = (file, ...roles) => [
   (req, res) => res.sendFile(path.join(__dirname, 'views', file)),
 ];
 app.get('/dashboard.html', staffPage('dashboard.html', 'server'));
+app.get('/menu-admin.html', staffPage('menu-admin.html', 'server'));
 app.get('/kitchen.html', staffPage('kitchen.html', 'kitchen'));
 app.get('/profile.html', staffPage('profile.html'));
 
